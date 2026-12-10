@@ -1,0 +1,22 @@
+{
+  "name": "freelancer-invoices",
+  "version": "0.1.0",
+  "description": "Invoices and quotes for freelancers in Arabic and English, in your browser, with overdue reminders. No server, no account, no tracking.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "author": "malik7mb7",
+  "homepage": "https://github.com/malik7mb7/freelancer-invoices#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/malik7mb7/freelancer-invoices.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test",
+    "readme:check": "node scripts/readme-check.mjs README.md"
+  }
+}
