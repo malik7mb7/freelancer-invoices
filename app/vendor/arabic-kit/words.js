@@ -1,10 +1,31 @@
-// Copied from arabic-kit 0.1.0 (MIT, malik7mb7): js/words.js. Fix bugs there first, then copy again.
 // Numbers and money amounts in Arabic words (tafqeet).
 
-import { CURRENCIES } from "./vendor-currencies.js";
-import { toLatinDigits } from "./digits.js";
+import { CURRENCIES } from "./currencies.js";
+import { toLatinDigits, SPACE_CHARS, BIDI_MARKS } from "./text.js";
 
 const MAX = 999_999_999_999;
+
+// Invisible direction marks that apps put around and inside a number written as text.
+const MARKS = new RegExp(`[${BIDI_MARKS}]`, "g");
+const EDGE_SPACES = new RegExp(`^[${SPACE_CHARS}]+|[${SPACE_CHARS}]+$`, "g");
+// Thousands separators: , and ٬ and spaces. They are accepted only between groups of three digits.
+const GROUP = `[,٬${SPACE_CHARS}]`;
+const HAS_GROUP = new RegExp(GROUP);
+const GROUPED = new RegExp(`^-?\\d{1,3}(?:${GROUP}\\d{3})+$`);
+const GROUPS = new RegExp(GROUP, "g");
+
+// A number written as text, with Latin digits and without thousands separators.
+// "1,250.5" -> "1250.5", "١٬٢٥٠٫٥" -> "1250.5". A separator anywhere else is an error,
+// so a decimal comma ("1,5") is never read as a thousands separator (15).
+function plainNumberText(text, error) {
+  const s = toLatinDigits(text).replace(MARKS, "").replace(EDGE_SPACES, "");
+  const dot = s.search(/[.٫]/);
+  const whole = dot < 0 ? s : s.slice(0, dot);
+  const rest = dot < 0 ? "" : "." + s.slice(dot + 1);
+  if (!HAS_GROUP.test(whole)) return whole + rest;
+  if (!GROUPED.test(whole)) throw new TypeError(`${error}: ${text}`);
+  return whole.replace(GROUPS, "") + rest;
+}
 
 // Index = number. "m" counts a masculine noun, "f" a feminine noun.
 const UNITS = {
@@ -53,11 +74,14 @@ function below1000(n, g, hundred) {
   return parts.join(" و");
 }
 
-// "count of noun" for a scale word: 1 -> ألف, 2 -> ألفان, 3 -> ثلاثة آلاف, 11 -> أحد عشر ألفاً, 100 -> مائة ألف.
+// "count of noun" for a scale word: 1 -> ألف, 2 -> ألفان, 3 -> ثلاثة آلاف, 11 -> أحد عشر ألفاً, 100 -> مائة ألف,
+// 101 -> مائة ألف وألف.
 function scalePhrase(count, scale, hundred) {
   if (count === 1) return scale.singular;
   if (count === 2) return scale.dual;
   const r = count % 100;
+  // 101 000 -> مائة ألف وألف, 102 000 -> مائة ألف وألفان (formal style, not «مائة وواحد ألف»).
+  if (r === 1 || r === 2) return `${scalePhrase(count - r, scale, hundred)} و${r === 1 ? scale.singular : scale.dual}`;
   const words = below1000(count, "m", hundred);
   if (r >= 3 && r <= 10) return `${words} ${scale.plural}`;
   if (r >= 11) return `${words} ${scale.accusative}`;
@@ -85,7 +109,7 @@ function construct(words) {
 function checkInteger(n) {
   if (typeof n === "bigint") n = Number(n);
   if (typeof n === "string") {
-    const s = toLatinDigits(n).replace(/[,\s٬]/g, "");
+    const s = plainNumberText(n, "Not a whole number");
     if (!/^\d+$/.test(s)) throw new TypeError(`Not a whole number: ${n}`);
     n = Number(s);
   }
@@ -140,6 +164,17 @@ function countNoun(n, noun, hundred) {
   return `${construct(words)} ${noun.singular}`;
 }
 
+const NOUN_FORMS = ["singular", "dual", "plural", "accusative"];
+
+// A custom currency noun needs every form as text, and gender "m" or "f".
+function checkNoun(noun, name) {
+  if (!noun || typeof noun !== "object") throw new TypeError(`${name} must be an object`);
+  for (const form of NOUN_FORMS) {
+    if (typeof noun[form] !== "string" || noun[form] === "") throw new TypeError(`${name}.${form} must be a non-empty string`);
+  }
+  if (noun.gender !== "m" && noun.gender !== "f") throw new TypeError(`${name}.gender must be "m" or "f"`);
+}
+
 function resolveCurrency(currency) {
   if (typeof currency === "string") {
     const c = CURRENCIES[currency.toUpperCase()];
@@ -150,6 +185,8 @@ function resolveCurrency(currency) {
     const c = { decimals: 0, ...currency };
     if (!Number.isInteger(c.decimals) || c.decimals < 0 || c.decimals > 6) throw new TypeError("decimals must be a whole number from 0 to 6");
     if (c.decimals > 0 && !c.subunit) throw new TypeError("A currency with decimals needs a subunit");
+    checkNoun(c.unit, "unit");
+    if (c.decimals > 0) checkNoun(c.subunit, "subunit");
     return c;
   }
   throw new TypeError("currency must be a code such as \"JOD\" or a currency object");
@@ -181,7 +218,7 @@ function splitAmount(amount, decimals) {
   const isNumber = typeof amount === "number";
   if (isNumber) s = numberText(amount);
   else if (typeof amount === "bigint") s = amount.toString();
-  else if (typeof amount === "string") s = toLatinDigits(amount).replace(/[,\s٬]/g, "").replace("٫", ".");
+  else if (typeof amount === "string") s = plainNumberText(amount, "Not an amount");
   else throw new TypeError(`Not an amount: ${amount}`);
   const m = /^(-?)(\d+)(?:\.(\d*))?$/.exec(s);
   if (!m) throw new TypeError(`Not an amount: ${amount}`);

@@ -2,7 +2,7 @@
 
 import { h } from "./dom.js";
 import { showDate } from "./dates.js";
-import { toArabicDigits } from "./digits.js";
+import { toArabicDigits } from "./vendor/arabic-kit/text.js";
 import { t } from "./i18n.js";
 import { formatMoney, formatScaled, moneyInWords } from "./money.js";
 import { computeTotals } from "./model.js";

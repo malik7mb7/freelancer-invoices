@@ -1,7 +1,7 @@
 // Reminder messages, mail links and calendar files. Nothing here sends anything.
 
 import { addDays, daysBetween, showDate } from "./dates.js";
-import { toArabicDigits } from "./digits.js";
+import { toArabicDigits } from "./vendor/arabic-kit/text.js";
 import { formatMoney } from "./money.js";
 import { computeTotals } from "./model.js";
 

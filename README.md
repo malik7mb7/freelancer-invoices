@@ -8,7 +8,7 @@ You write an invoice or a quote, print it or save it as PDF, and then follow it.
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org/) 22 or later for the local server. There are no packages to install and there is no build step.
+You need [Node.js](https://nodejs.org/) 22 or later for the local server. There are no packages to install and there is no build step. Version 0.1.0 (Git tag `v0.1.0`). The tests run in CI on Ubuntu, Windows and macOS with Node.js 22 and 24.
 
 ```bash
 git clone https://github.com/malik7mb7/freelancer-invoices.git
@@ -19,12 +19,15 @@ npm start
 The server prints this line:
 
 ```text
-Open http://127.0.0.1:8080/
+Open http://freelancer-invoices.localhost:8097/
+(If your browser cannot open that name, use http://127.0.0.1:8097/ - it keeps separate data.)
 ```
 
 Open that address in your browser. Press `Ctrl+C` in the terminal to stop the server. You can also start it with `node scripts/serve.mjs`.
 
-If port 8080 is busy, you see an `EADDRINUSE` error. Set the `PORT` variable to use another port. In bash:
+The app has its own name and port (8097), so other tools that you run on `127.0.0.1` or `localhost` cannot read its data. The browser keeps the data per address: use the same address and port every time. The server refuses requests for any other address.
+
+If port 8097 is busy, the server prints `Port 8097 is in use. Set the PORT variable to another number.` and stops. Set the `PORT` variable to use another port, and keep using it, because another port has its own, empty storage. In bash:
 
 ```bash
 PORT=3000 npm start
@@ -132,6 +135,8 @@ Adding a backup to your data works like this:
 
 A payment that you removed can come back if the file still has it.
 
+Earlier copies of the app were served on `http://127.0.0.1:8080/`. Data entered there stays at that address. To move it, start the old copy on port 8080 (`PORT=8080 npm start`, then open `http://127.0.0.1:8080/`), export a backup, and import it at the new address.
+
 The home screen warns you if you have never exported a backup, or if the last one is more than 30 days old.
 
 ## Hosting
@@ -172,9 +177,9 @@ npm test
 The end of the output looks like this (the time differs on each run):
 
 ```text
-ℹ tests 74
+ℹ tests 86
 ℹ suites 0
-ℹ pass 74
+ℹ pass 86
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
@@ -186,10 +191,10 @@ The end of the output looks like this (the time differs on each run):
 
 Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you start. To report a security problem, see [SECURITY.md](SECURITY.md).
 
-The files `app/vendor-words.js` and `app/vendor-currencies.js` are copied from the arabic-kit project by the same author.
+The files in `app/vendor/arabic-kit/` are unchanged copies of arabic-kit v0.1.2, by the same author. A test checks them against the original; see [the vendor README](app/vendor/arabic-kit/README.md).
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
 
-Made by [malik7mb7](https://malik7mb7.com/en/)
+Made by [malik7mb7](https://malik7mb7.com/en/).

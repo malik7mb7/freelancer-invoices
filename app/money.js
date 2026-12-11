@@ -1,8 +1,8 @@
 // Money, quantities and rates as integers. No floating point touches an amount.
 
-import { toLatinDigits, toArabicDigits } from "./digits.js";
-import { amountToWords } from "./vendor-words.js";
-import { CURRENCIES as KIT } from "./vendor-currencies.js";
+import { toLatinDigits, toArabicDigits } from "./vendor/arabic-kit/text.js";
+import { amountToWords } from "./vendor/arabic-kit/words.js";
+import { CURRENCIES as KIT } from "./vendor/arabic-kit/currencies.js";
 
 const noun = (singular, dual, plural, accusative, gender = "m") => ({ singular, dual, plural, accusative, gender });
 

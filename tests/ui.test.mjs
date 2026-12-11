@@ -9,7 +9,11 @@ import { createAppServer } from "../scripts/serve.mjs";
 import { sampleDoc, fakeDom } from "./helpers.mjs";
 
 const appDir = new URL("../app/", import.meta.url);
-const sources = readdirSync(appDir).map((f) => [f, readFileSync(new URL(f, appDir), "utf8")]);
+// Every script of the app, the vendored arabic-kit files included.
+const sources = readdirSync(appDir, { recursive: true })
+  .map((f) => f.replaceAll("\\", "/"))
+  .filter((f) => f.endsWith(".js"))
+  .map((f) => [f, readFileSync(new URL(f, appDir), "utf8")]);
 
 test("the page is Arabic and right to left, with the total in words", () => {
   const sheet = documentSheet(fakeDom, sampleDoc());
@@ -116,4 +120,9 @@ test("the local server serves the app and nothing else", async (context) => {
     assert.equal((await get(path))[0], 404, path);
   }
   assert.equal((await get("/", { method: "POST" }))[0], 404);
+});
+
+test("the Arabic status of a sent document agrees with the other, feminine statuses", () => {
+  assert.equal(t("ar", "sent"), "مرسلة");
+  assert.equal(t("ar", "markSent"), "تحديد كمرسلة");
 });
