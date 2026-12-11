@@ -8,7 +8,7 @@ import {
   computeTotals, statusOf, overdueList, owedByCurrency, nextNumber, newDocument, copyDocument, quoteToInvoice, invoicesFromQuote,
 } from "./model.js";
 import {
-  MAX_FILE_BYTES, STORAGE_KEY, createStore, defaultState, parseBackup, mergeStates,
+  MAX_FILE_BYTES, STORAGE_KEY, createStore, defaultState, parseBackup, importMerge,
   applyEdit, applySettings, exportBackup, removePayment,
 } from "./store.js";
 import { documentSheet } from "./sheet.js";
@@ -428,9 +428,9 @@ async function importFile(event, replace) {
       render();
       say(L("saved"));
     } else {
-      const merged = mergeStates(store.load(), incoming);
-      if (merged.report.updated && !confirm(L("confirmMerge", merged.report))) return;
-      state = store.replace(merged.state);
+      const merged = importMerge(store, incoming, (report) => confirm(L("confirmMerge", report)));
+      if (!merged) return;
+      state = merged.state;
       settingsForm = null;
       dirty = false;
       render();

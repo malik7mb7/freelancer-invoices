@@ -75,10 +75,13 @@ export function owedByCurrency(docs, date) {
 const PREFIX = { invoice: "INV", quote: "QUO" };
 const NUMBER_RE = /^(INV|QUO)-(\d{4})-(\d{1,6})$/;
 
-/** The counter a number belongs to, or null for a number in the user's own format. */
-export function sequenceOf(number) {
+/**
+ * The counter a number belongs to, or null for a number in the user's own format.
+ * An invoice typed as "QUO-2026-0009" is not part of the quote sequence, and the reverse.
+ */
+export function sequenceOf(number, kind) {
   const m = NUMBER_RE.exec(number);
-  return m ? { key: `${m[1]}-${m[2]}`, value: Number(m[3]) } : null;
+  return m && m[1] === PREFIX[kind] ? { key: `${m[1]}-${m[2]}`, value: Number(m[3]) } : null;
 }
 
 /** INV-2026-0001. A number is not reused after its document is deleted. */
@@ -86,7 +89,7 @@ export function nextNumber(state, kind, date) {
   const key = `${PREFIX[kind]}-${date.slice(0, 4)}`;
   let last = state.counters[key] ?? 0;
   for (const doc of state.documents) {
-    const s = sequenceOf(doc.number);
+    const s = doc.kind === kind ? sequenceOf(doc.number, kind) : null;
     if (s?.key === key) last = Math.max(last, s.value);
   }
   // A longer number is not part of the sequence, so also step over any number already in use.

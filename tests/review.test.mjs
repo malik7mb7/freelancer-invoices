@@ -5,12 +5,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   STORAGE_KEY, MAX_FILE_BYTES, MAX_STORED_CHARS, createStore, defaultState, parseBackup, mergeStates, putDocument,
-  validateDocument, applyEdit, applySettings, exportBackup, removePayment,
+  validateDocument, applyEdit, applySettings, exportBackup, removePayment, importMerge,
 } from "../app/store.js";
 import { statusOf, nextNumber, invoicesFromQuote, quoteToInvoice } from "../app/model.js";
 import { parseDecimal, readBack } from "../app/money.js";
 import { documentSheet } from "../app/sheet.js";
-import { mailtoLink } from "../app/share.js";
+import { mailtoLink, reminderText } from "../app/share.js";
 import { sampleDoc, sampleState, memoryStorage, fakeDom } from "./helpers.mjs";
 
 const code = (c) => (e) => e.code === c;
@@ -196,4 +196,65 @@ test("every long text box has a length limit", () => {
   const main = readFileSync(new URL("../app/main.js", import.meta.url), "utf8");
   const calls = [...main.matchAll(/textarea\((?:doc|settings)[^\n]*?(\d+), (\d+)\)/g)].map((m) => Number(m[2]));
   assert.deepEqual(calls.sort((a, b) => a - b), [500, 500, 1000, 1000, 2000]);
+});
+
+// Second review.
+
+test("a number in the other kind's format does not move that kind's counter", () => {
+  const state = sampleState();
+  putDocument(state, sampleDoc({ number: "QUO-2026-0009" }));
+  assert.deepEqual(state.counters, {});
+  assert.equal(nextNumber(state, "quote", "2026-05-01"), "QUO-2026-0001");
+  assert.equal(nextNumber(state, "invoice", "2026-05-01"), "INV-2026-0001");
+  putDocument(state, sampleDoc({ id: "q", kind: "quote", number: "INV-2026-0004" }));
+  assert.equal(nextNumber(state, "invoice", "2026-05-01"), "INV-2026-0001");
+  putDocument(state, sampleDoc({ id: "i", number: "INV-2026-0004" }));
+  assert.equal(nextNumber(state, "invoice", "2026-05-01"), "INV-2026-0005");
+});
+
+test("an import does not overwrite what another tab saved while the question was open", () => {
+  const store = createStore(memoryStorage());
+  store.replace(sampleState(sampleDoc()));
+  const incoming = sampleState(sampleDoc({ updatedAt: LATER, notes: "from the file" }));
+  const asked = [];
+  const result = importMerge(store, incoming, (report) => {
+    asked.push(report.updated);
+    // Another tab saves a new invoice while the dialog is open.
+    store.update((s) => s.documents.push(sampleDoc({ id: "other-tab", number: "INV-2026-0002" })));
+    return true;
+  });
+  assert.deepEqual(asked, [1]);
+  assert.deepEqual(store.load().documents.map((d) => d.id).sort(), ["doc-1", "other-tab"]);
+  assert.equal(store.load().documents.find((d) => d.id === "doc-1").notes, "from the file");
+  assert.deepEqual(result.state, store.load());
+});
+
+test("an import asks again when more documents would change after the answer", () => {
+  const store = createStore(memoryStorage());
+  store.replace(sampleState(sampleDoc()));
+  const incoming = sampleState(sampleDoc({ updatedAt: LATER }), sampleDoc({ id: "b", number: "B", updatedAt: LATER }));
+  const asked = [];
+  const result = importMerge(store, incoming, (report) => {
+    asked.push(report.updated);
+    if (asked.length === 1) store.update((s) => s.documents.push(sampleDoc({ id: "b", number: "B" })));
+    return asked.length === 1;
+  });
+  assert.deepEqual(asked, [1, 2]);
+  assert.equal(result, null);
+  assert.equal(store.load().documents.find((d) => d.id === "doc-1").updatedAt, sampleDoc().updatedAt, "nothing was imported");
+  const before = store.raw();
+  assert.equal(importMerge(store, incoming, () => false), null);
+  assert.equal(store.raw(), before);
+  const quiet = createStore(memoryStorage());
+  assert.equal(importMerge(quiet, incoming, () => assert.fail("nothing here changes, so no question")).report.added, 2);
+});
+
+test("a reminder for a document with Arabic-Indic digits uses them for the date and the days too", () => {
+  const ar = reminderText(sampleDoc({ digits: "arabic" }), "2026-03-20").body;
+  assert.match(ar, /١٥\/٠٣\/٢٠٢٦/);
+  assert.match(ar, /عدد أيام التأخير: ٥\)/);
+  assert.match(ar, /١٬١٩٤٫٨٠٠ JOD/);
+  assert.doesNotMatch(ar.replace(/INV-2026-0001/g, ""), /[0-9]/, "no Latin digits besides the document number");
+  const latin = reminderText(sampleDoc({ lang: "en" }), "2026-03-20").body;
+  assert.match(latin, /was due on 15\/03\/2026 \(days overdue: 5\)/);
 });

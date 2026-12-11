@@ -186,7 +186,7 @@ export function putDocument(state, doc) {
   const i = state.documents.findIndex((d) => d.id === doc.id);
   if (i === -1) state.documents.push(doc);
   else state.documents[i] = doc;
-  const s = sequenceOf(doc.number);
+  const s = sequenceOf(doc.number, doc.kind);
   if (s) state.counters[s.key] = Math.max(state.counters[s.key] ?? 0, s.value);
 }
 
@@ -294,6 +294,22 @@ export function mergeStates(current, incoming) {
   for (const [key, n] of Object.entries(incoming.counters)) result.counters[key] = Math.max(result.counters[key] ?? 0, n);
   if (isDefaultSettings(result.settings)) result.settings = structuredClone({ ...incoming.settings, uiLang: result.settings.uiLang });
   return { state: validateState(result), report };
+}
+
+/**
+ * Add an imported backup to the stored data. `ask(report)` is called when the file changes
+ * documents that are already here; false stops the import. A question can stay open for a
+ * long time and another tab may save meanwhile, so the merge is made again from the data
+ * stored after the answer. Returns { state, report }, or null when the user said no.
+ */
+export function importMerge(store, incoming, ask) {
+  let accepted = 0;
+  for (;;) {
+    const merged = mergeStates(store.load(), incoming);
+    if (merged.report.updated <= accepted) return { state: store.replace(merged.state), report: merged.report };
+    if (!ask(merged.report)) return null;
+    accepted = merged.report.updated;
+  }
 }
 
 /**

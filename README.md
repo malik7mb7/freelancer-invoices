@@ -172,9 +172,9 @@ npm test
 The end of the output looks like this (the time differs on each run):
 
 ```text
-ℹ tests 67
+ℹ tests 74
 ℹ suites 0
-ℹ pass 67
+ℹ pass 74
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0

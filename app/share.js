@@ -1,18 +1,22 @@
 // Reminder messages, mail links and calendar files. Nothing here sends anything.
 
 import { addDays, daysBetween, showDate } from "./dates.js";
+import { toArabicDigits } from "./digits.js";
 import { formatMoney } from "./money.js";
 import { computeTotals } from "./model.js";
 
 /** A reminder in the document's language, for the user to read and send. */
 export function reminderText(doc, date) {
   const amount = `${formatMoney(computeTotals(doc).balance, doc.currency, doc.digits)} ${doc.currency}`;
+  // The date and the day count use the document's digits too, like the amount.
+  const digits = (s) => (doc.digits === "arabic" ? toArabicDigits(s) : s);
   const late = daysBetween(doc.dueDate, date);
-  const due = showDate(doc.dueDate);
+  const lateText = digits(String(late));
+  const due = digits(showDate(doc.dueDate));
   const ar = doc.lang === "ar";
   const subject = ar ? `تذكير بالدفع: الفاتورة ${doc.number}` : `Payment reminder: invoice ${doc.number}`;
   const when = late > 0
-    ? (ar ? `وكان تاريخ استحقاقها ${due} (عدد أيام التأخير: ${late}).` : `was due on ${due} (days overdue: ${late}).`)
+    ? (ar ? `وكان تاريخ استحقاقها ${due} (عدد أيام التأخير: ${lateText}).` : `was due on ${due} (days overdue: ${lateText}).`)
     : (ar ? `وتاريخ استحقاقها ${due}.` : `is due on ${due}.`);
   const body = ar
     ? [
